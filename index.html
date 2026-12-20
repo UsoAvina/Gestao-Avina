@@ -355,7 +355,7 @@
         <!-- Barra de Busca -->
         <div class="relative">
           <svg class="w-4 h-4 text-[#856f56] absolute left-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" id="stock-search" oninput="renderStock()" placeholder="Buscar por código (BR-01, CR-01), nome ou banho..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-[#c6bdae] text-sm text-[#352B28] placeholder-[#856f56]/70 focus:outline-none focus:border-[#352B28]" />
+          <input type="text" id="stock-search" oninput="renderStock()" placeholder="Buscar por código, nome, banho, lote ou cód. fornecedor..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-[#c6bdae] text-sm text-[#352B28] placeholder-[#856f56]/70 focus:outline-none focus:border-[#352B28]" />
         </div>
 
         <!-- Filtros por Categoria -->
@@ -519,6 +519,25 @@
         </div>
 
       
+        <!-- Card Importar Estoque (planilha) -->
+        <div class="bg-white rounded-3xl p-4 border border-[#c6bdae] shadow-sm space-y-3">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-[#f5f2ed] text-[#856f56] flex items-center justify-center shrink-0 text-xl">📦</div>
+            <div>
+              <h3 class="text-sm font-extrabold text-[#352B28]">Importar Estoque</h3>
+              <p class="text-xs text-[#856f56]">Cadastre várias peças de uma vez a partir de uma planilha (.xlsx ou .csv).</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button onclick="baixarModeloEstoque()" class="py-3 px-3 rounded-2xl bg-[#f5f2ed] border border-[#856f56] text-[#352B28] text-xs font-bold active:scale-[0.98] transition">⬇ Baixar Modelo</button>
+            <label class="py-3 px-3 rounded-2xl bg-[#352B28] text-white text-xs font-bold flex items-center justify-center cursor-pointer active:scale-[0.98] transition">
+              ⬆ Importar Planilha
+              <input type="file" accept=".xlsx,.xls,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onchange="lerPlanilhaEstoque(event)" class="hidden" />
+            </label>
+          </div>
+          <p class="text-[10px] text-[#856f56] leading-snug">Você confere tudo numa prévia antes de gravar. As peças atuais, vendas e gastos não são apagados.</p>
+        </div>
+
         <!-- Card Backup e Dados -->
         <div class="bg-white rounded-3xl p-4 border border-[#c6bdae] shadow-sm space-y-3">
           <div class="flex items-center gap-3">
@@ -939,6 +958,28 @@
             <input type="text" id="prod-name" required placeholder="Ex: Argola Orgânica Lisa" class="w-full px-3 py-2.5 rounded-xl bg-white border border-[#c6bdae] text-xs font-semibold text-[#352B28]" />
           </div>
 
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-[#352B28] mb-1">Lote</label>
+              <input type="text" id="prod-batch" placeholder="Ex: L-2026-03" class="w-full px-3 py-2.5 rounded-xl bg-white border border-[#c6bdae] text-xs font-semibold text-[#352B28]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#352B28] mb-1">Cód. Fornecedor</label>
+              <input type="text" id="prod-supplier-code" placeholder="Ex: 10234" class="w-full px-3 py-2.5 rounded-xl bg-white border border-[#c6bdae] text-xs font-semibold text-[#352B28]" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-[#352B28] mb-1">Medidas</label>
+              <input type="text" id="prod-size" placeholder="Ex: 2 cm" class="w-full px-3 py-2.5 rounded-xl bg-white border border-[#c6bdae] text-xs font-semibold text-[#352B28]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#352B28] mb-1">Peso unit. (g)</label>
+              <input type="number" id="prod-weight" step="0.01" min="0" placeholder="Ex: 2.5" class="w-full px-3 py-2.5 rounded-xl bg-white border border-[#c6bdae] text-xs font-semibold text-[#352B28] tabular-nums" />
+            </div>
+          </div>
+
           <div class="grid grid-cols-3 gap-2">
             <div>
               <label class="block text-[11px] font-bold text-[#352B28] mb-1">Qtd. Estoque *</label>
@@ -1080,6 +1121,37 @@
 
         <div id="detail-sale-body" class="p-4 overflow-y-auto app-scroll space-y-3.5">
           <!-- Preenchido via JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== BOTTOM SHEET: PRÉVIA DA IMPORTAÇÃO DE ESTOQUE ==================== -->
+    <div id="sheet-import-stock" class="hidden fixed inset-0 z-[58] bg-black/55 backdrop-blur-[2px] flex justify-center items-end">
+      <div class="bg-[#f5f2ed] w-full max-w-[480px] rounded-t-3xl max-h-[93vh] flex flex-col shadow-2xl animate-sheet">
+        <div class="px-5 pt-3 pb-3 bg-white rounded-t-3xl border-b border-[#c6bdae]/60 flex items-center justify-between shrink-0">
+          <div>
+            <div class="w-10 h-1 bg-[#c6bdae] rounded-full mb-2"></div>
+            <h3 class="text-base font-extrabold text-[#352B28]">Conferir importação</h3>
+            <p id="import-stock-file" class="text-[11px] text-[#856f56]"></p>
+          </div>
+          <button onclick="fecharImportacaoEstoque()" class="w-8 h-8 rounded-full bg-[#f5f2ed] text-[#352B28] flex items-center justify-center font-bold">✕</button>
+        </div>
+        <div class="p-4 overflow-y-auto app-scroll space-y-3">
+          <div id="import-stock-summary" class="grid grid-cols-3 gap-2"></div>
+          <div id="import-stock-existing" class="hidden bg-white rounded-2xl border border-[#c6bdae] p-3 space-y-2">
+            <p class="text-xs font-extrabold text-[#352B28]">Peças com código que já existe no app</p>
+            <label class="flex items-start gap-2 text-xs text-[#352B28] cursor-pointer">
+              <input type="radio" name="import-existing" value="ignorar" checked class="mt-0.5" />
+              <span><b>Ignorar</b> e manter como estão hoje</span>
+            </label>
+            <label class="flex items-start gap-2 text-xs text-[#352B28] cursor-pointer">
+              <input type="radio" name="import-existing" value="atualizar" class="mt-0.5" />
+              <span><b>Atualizar</b> com os dados da planilha (a foto é mantida)</span>
+            </label>
+          </div>
+          <div id="import-stock-errors" class="hidden bg-red-50 border border-red-200 rounded-2xl p-3 space-y-1.5"></div>
+          <div id="import-stock-list" class="space-y-1.5"></div>
+          <button id="import-stock-confirm" onclick="confirmarImportacaoEstoque()" class="w-full py-3.5 rounded-2xl bg-[#352B28] text-white font-extrabold text-sm shadow-md active:scale-[0.98] transition">Importar</button>
         </div>
       </div>
     </div>
@@ -1758,7 +1830,7 @@
       const filtered = state.products.filter(p => {
         const matchCat = stockCategoryFilter === 'ALL' || p.category === stockCategoryFilter;
         const matchPlat = stockPlatingFilter === 'ALL' || p.plating === stockPlatingFilter;
-        const matchQ = !q || p.sku.toLowerCase().includes(q) || p.name.toLowerCase().includes(q) || (p.plating || '').toLowerCase().includes(q);
+        const matchQ = !q || [p.sku, p.name, p.plating, p.supplier, p.batch, p.supplierCode, p.size].some(v => String(v || '').toLowerCase().includes(q));
         return matchCat && matchPlat && matchQ;
       });
 
@@ -1784,6 +1856,7 @@
                   <span class="px-2 py-0.5 rounded-lg bg-[#f5f2ed] border border-[#c6bdae] text-[#352B28] text-[10px] font-bold">${esc(p.plating)}</span>
                 </div>
                 <h4 class="text-xs font-extrabold text-[#352B28] truncate mt-1">${esc(p.name)}</h4>
+                ${detalhesPeca(p) ? `<p class="text-[10px] text-[#856f56] truncate mt-0.5">${esc(detalhesPeca(p))}</p>` : ''}
                 <div class="flex items-center gap-2 mt-1 text-[11px] tabular-nums">
                   <span class="font-extrabold text-[#15803d]">Venda: ${formatBRL(p.price)}</span>
                   <span class="text-[#856f56]">• Lucro +${formatBRL(profitUnit)}</span>
@@ -1861,6 +1934,10 @@
         document.getElementById('prod-plating').value = p.plating || 'Ouro 18k';
         document.getElementById('prod-supplier').value = p.supplier || '';
         document.getElementById('prod-name').value = p.name;
+        document.getElementById('prod-batch').value = p.batch || '';
+        document.getElementById('prod-supplier-code').value = p.supplierCode || '';
+        document.getElementById('prod-size').value = p.size || '';
+        document.getElementById('prod-weight').value = (p.weight === '' || p.weight == null) ? '' : p.weight;
         document.getElementById('prod-qty').value = p.qty;
         document.getElementById('prod-cost').value = p.cost;
         document.getElementById('prod-price').value = p.price;
@@ -1874,6 +1951,10 @@
         document.getElementById('prod-plating').value = 'Ouro 18k';
         document.getElementById('prod-supplier').value = '';
         document.getElementById('prod-name').value = '';
+        document.getElementById('prod-batch').value = '';
+        document.getElementById('prod-supplier-code').value = '';
+        document.getElementById('prod-size').value = '';
+        document.getElementById('prod-weight').value = '';
         document.getElementById('prod-qty').value = 5;
         document.getElementById('prod-cost').value = '';
         document.getElementById('prod-price').value = '';
@@ -1896,6 +1977,10 @@
         plating,
         supplier: document.getElementById('prod-supplier').value.trim(),
         name: document.getElementById('prod-name').value.trim(),
+        batch: document.getElementById('prod-batch').value.trim(),
+        supplierCode: document.getElementById('prod-supplier-code').value.trim(),
+        size: document.getElementById('prod-size').value.trim(),
+        weight: document.getElementById('prod-weight').value !== '' ? Number(document.getElementById('prod-weight').value) : '',
         qty: Math.max(0, parseInt(document.getElementById('prod-qty').value, 10) || 0),
         cost: Number(document.getElementById('prod-cost').value || 0),
         price: Number(document.getElementById('prod-price').value || 0),
@@ -2542,7 +2627,11 @@
         Quantidade_Atual: p.qty,
         Custo_Unit_R$: p.cost,
         Preco_Venda_R$: p.price,
-        Fornecedor: p.supplier || ''
+        Fornecedor: p.supplier || '',
+        Lote: p.batch || '',
+        Cod_Fornecedor: p.supplierCode || '',
+        Medidas: p.size || '',
+        Peso_Unit_g: (p.weight === '' || p.weight == null) ? '' : p.weight
       })));
       XLSX.utils.book_append_sheet(wb, wsStock, 'Estoque_Atual');
 
@@ -2865,6 +2954,286 @@
       reader.readAsText(file);
     }
 
+    // ==================== IMPORTAR ESTOQUE (PLANILHA) ====================
+    const IMPORT_COLUNAS = [
+      { key: 'batch',        titulo: 'Lote',                 apelidos: ['lote'] },
+      { key: 'sku',          titulo: 'Cód. Interno',         apelidos: ['codinterno', 'codigointerno', 'sku', 'codigosku', 'codigo', 'cod'], obrigatoria: true },
+      { key: 'supplierCode', titulo: 'Cód. Fornecedor',      apelidos: ['codfornecedor', 'codigofornecedor', 'codforn'] },
+      { key: 'name',         titulo: 'Descrição do Produto', apelidos: ['descricaodoproduto', 'descricao', 'descricaoproduto', 'nome', 'nomepeca', 'produto'], obrigatoria: true },
+      { key: 'size',         titulo: 'Medidas',              apelidos: ['medidas', 'medida', 'tamanho'] },
+      { key: 'category',     titulo: 'Categoria',            apelidos: ['categoria', 'tipo'], obrigatoria: true },
+      { key: 'supplier',     titulo: 'Fornecedor',           apelidos: ['fornecedor'] },
+      { key: 'weight',       titulo: 'Peso Unit. (g)',       apelidos: ['pesounitg', 'pesounit', 'pesounitario', 'peso', 'pesog'] },
+      { key: 'qty',          titulo: 'Qtd.',                 apelidos: ['qtd', 'qtde', 'quantidade', 'estoque'], obrigatoria: true },
+      { key: 'plating',      titulo: 'Banho',                apelidos: ['banho', 'tipodebanho', 'tipobanho'] },
+      { key: 'cost',         titulo: 'Custo Unit.',          apelidos: ['custounit', 'custounitario', 'custo', 'custounitr', 'custor'], obrigatoria: true },
+      { key: 'price',        titulo: 'Valor de Venda Real',  apelidos: ['valordevendareal', 'valordevenda', 'valorvenda', 'precovenda', 'precodevenda', 'preco', 'venda'], obrigatoria: true }
+    ];
+    const IMPORT_CATEGORIAS = {
+      brinco: 'Brinco', brincos: 'Brinco', colar: 'Colar', colares: 'Colar', choker: 'Choker', chokers: 'Choker',
+      anel: 'Anel', aneis: 'Anel', pulseira: 'Pulseira', pulseiras: 'Pulseira', conjunto: 'Conjunto', conjuntos: 'Conjunto'
+    };
+    const IMPORT_BANHOS = {
+      ouro: 'Ouro 18k', ouro18k: 'Ouro 18k', ouro18: 'Ouro 18k', dourado: 'Ouro 18k',
+      prata: 'Prata 925', prata925: 'Prata 925',
+      rodio: 'Ródio Branco', rodiobranco: 'Ródio Branco'
+    };
+    let importacaoEstoque = null;
+
+    function normTexto(v) {
+      return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    }
+
+    function numeroDaCelula(v) {
+      if (typeof v === 'number') return isFinite(v) ? v : NaN;
+      let t = String(v == null ? '' : v).replace(/R\$/gi, '').replace(/\s/g, '');
+      if (t === '') return NaN;
+      if (t.includes(',') && t.includes('.')) t = t.replace(/\./g, '').replace(',', '.');
+      else if (t.includes(',')) t = t.replace(',', '.');
+      return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+    }
+
+    function textoDaCelula(v) {
+      return String(v == null ? '' : v).trim();
+    }
+
+    function detalhesPeca(p) {
+      const partes = [];
+      if (p.batch) partes.push('Lote ' + p.batch);
+      if (p.supplierCode) partes.push('Forn. ' + p.supplierCode);
+      if (p.size) partes.push(p.size);
+      if (p.weight !== '' && p.weight != null && !isNaN(Number(p.weight))) partes.push(Number(p.weight).toLocaleString('pt-BR') + ' g');
+      return partes.join(' • ');
+    }
+
+    function lerCSV(texto) {
+      if (texto.charCodeAt(0) === 0xFEFF) texto = texto.slice(1);
+      const primeira = texto.split(/\r?\n/)[0] || '';
+      const sep = (primeira.match(/;/g) || []).length > (primeira.match(/,/g) || []).length ? ';'
+        : ((primeira.match(/\t/g) || []).length > (primeira.match(/,/g) || []).length ? '\t' : ',');
+      const linhas = []; let linha = []; let cel = ''; let aspas = false;
+      for (let i = 0; i < texto.length; i++) {
+        const c = texto[i];
+        if (aspas) {
+          if (c === '"' && texto[i + 1] === '"') { cel += '"'; i++; }
+          else if (c === '"') aspas = false;
+          else cel += c;
+        } else if (c === '"') aspas = true;
+        else if (c === sep) { linha.push(cel); cel = ''; }
+        else if (c === '\n' || c === '\r') {
+          if (c === '\r' && texto[i + 1] === '\n') i++;
+          linha.push(cel); cel = ''; linhas.push(linha); linha = [];
+        } else cel += c;
+      }
+      if (cel !== '' || linha.length) { linha.push(cel); linhas.push(linha); }
+      return linhas;
+    }
+
+    function baixarModeloEstoque() {
+      if (typeof XLSX === 'undefined') { showToast('Biblioteca de planilhas não carregou. Verifique a internet.', 'error'); return; }
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet([IMPORT_COLUNAS.map(c => c.titulo)]);
+      ws['!cols'] = IMPORT_COLUNAS.map(c => ({ wch: Math.max(12, c.titulo.length + 4) }));
+      XLSX.utils.book_append_sheet(wb, ws, 'Estoque');
+      const ajuda = [
+        ['Como preencher'],
+        ['Preencha a aba "Estoque", uma peça por linha, a partir da linha 2.'],
+        [''],
+        ['Colunas obrigatórias: Cód. Interno, Descrição do Produto, Categoria, Qtd., Custo Unit. e Valor de Venda Real.'],
+        ['Colunas opcionais: Lote, Cód. Fornecedor, Medidas, Fornecedor, Peso Unit. (g) e Banho.'],
+        [''],
+        ['Categorias aceitas: Brinco, Colar, Choker, Anel, Pulseira, Conjunto'],
+        ['Banhos aceitos: Ouro 18k, Prata 925, Ródio Branco'],
+        [''],
+        ['Exemplo de linha: L-01 | BR-01 | 10234 | Argola Orgânica Lisa | 2 cm | Brinco | Brutos Limeira | 2,5 | 10 | Ouro 18k | 25,00 | 79,90'],
+        ['O Cód. Interno é a identificação da peça no app e não pode repetir.']
+      ];
+      const wa = XLSX.utils.aoa_to_sheet(ajuda);
+      wa['!cols'] = [{ wch: 110 }];
+      XLSX.utils.book_append_sheet(wb, wa, 'Instruções');
+      XLSX.writeFile(wb, 'avina-modelo-estoque.xlsx');
+      showToast('Modelo baixado!');
+    }
+
+    function lerPlanilhaEstoque(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      const ehCsv = /\.csv$/i.test(file.name) || file.type === 'text/csv';
+      const reader = new FileReader();
+      reader.onerror = () => showToast('Não consegui abrir o arquivo.', 'error');
+      reader.onload = () => {
+        try {
+          let linhas;
+          if (ehCsv) {
+            linhas = lerCSV(String(reader.result));
+          } else {
+            if (typeof XLSX === 'undefined') throw new Error('xlsx');
+            const wb = XLSX.read(reader.result, { type: 'array' });
+            const nomeAba = wb.SheetNames.find(n => normTexto(n) === 'estoque') || wb.SheetNames[0];
+            linhas = XLSX.utils.sheet_to_json(wb.Sheets[nomeAba], { header: 1, defval: '', raw: true });
+          }
+          prepararImportacaoEstoque(linhas, file.name);
+        } catch (e) {
+          console.error(e);
+          showToast('Arquivo inválido. Use o modelo (.xlsx ou .csv).', 'error');
+        }
+      };
+      if (ehCsv) reader.readAsText(file, 'UTF-8'); else reader.readAsArrayBuffer(file);
+    }
+
+    function prepararImportacaoEstoque(linhas, nomeArquivo) {
+      // Acha a linha de cabeçalho (primeira com pelo menos 3 colunas conhecidas)
+      let idxCab = -1; let mapa = null;
+      for (let i = 0; i < Math.min(linhas.length, 15); i++) {
+        const m = {}; let achou = 0;
+        (linhas[i] || []).forEach((cel, col) => {
+          const n = normTexto(cel);
+          if (!n) return;
+          const def = IMPORT_COLUNAS.find(c => c.apelidos.includes(n));
+          if (def && m[def.key] === undefined) { m[def.key] = col; achou++; }
+        });
+        if (achou >= 3) { idxCab = i; mapa = m; break; }
+      }
+      if (idxCab === -1) { showToast('Não encontrei o cabeçalho. Use o modelo de planilha.', 'error'); return; }
+      const faltando = IMPORT_COLUNAS.filter(c => c.obrigatoria && mapa[c.key] === undefined).map(c => c.titulo);
+      if (faltando.length) { showToast('Faltam colunas: ' + faltando.join(', '), 'error'); return; }
+
+      const validas = []; const erros = []; const vistos = new Map();
+      const existentes = new Map(state.products.map(p => [String(p.sku).trim().toUpperCase(), p]));
+
+      for (let i = idxCab + 1; i < linhas.length; i++) {
+        const lin = linhas[i] || [];
+        const get = k => (mapa[k] === undefined ? '' : lin[mapa[k]]);
+        if (lin.every(c => textoDaCelula(c) === '')) continue;          // linha vazia
+        const n = i + 1;                                                 // número da linha no Excel
+        const problemas = [];
+
+        const sku = textoDaCelula(get('sku')).toUpperCase();
+        const name = textoDaCelula(get('name'));
+        const catTxt = textoDaCelula(get('category'));
+        const category = IMPORT_CATEGORIAS[normTexto(catTxt)];
+        const bTxt = textoDaCelula(get('plating'));
+        const plating = bTxt ? IMPORT_BANHOS[normTexto(bTxt)] : '';
+        const qty = numeroDaCelula(get('qty'));
+        const cost = numeroDaCelula(get('cost'));
+        const price = numeroDaCelula(get('price'));
+        const pesoTxt = textoDaCelula(get('weight'));
+        const peso = pesoTxt === '' ? '' : numeroDaCelula(get('weight'));
+
+        if (!sku) problemas.push('Cód. Interno vazio');
+        if (!name) problemas.push('Descrição vazia');
+        if (!catTxt) problemas.push('Categoria vazia');
+        else if (!category) problemas.push(`Categoria "${catTxt}" não existe no app`);
+        if (bTxt && !plating) problemas.push(`Banho "${bTxt}" não existe no app`);
+        if (isNaN(qty) || qty < 0 || !Number.isInteger(qty)) problemas.push('Qtd. inválida');
+        if (isNaN(cost) || cost < 0) problemas.push('Custo Unit. inválido');
+        if (isNaN(price) || price < 0) problemas.push('Valor de Venda inválido');
+        if (peso !== '' && (isNaN(peso) || peso < 0)) problemas.push('Peso inválido');
+        if (sku && !/^[A-Za-z0-9._\-\s]{1,60}$/.test(sku)) problemas.push('Cód. Interno com caracteres não aceitos');
+        if (sku && vistos.has(sku)) problemas.push(`Código repetido na planilha (linha ${vistos.get(sku)})`);
+
+        if (problemas.length) { erros.push({ linha: n, sku, problemas }); continue; }
+        vistos.set(sku, n);
+        validas.push({
+          linha: n,
+          existente: existentes.has(sku),
+          dados: {
+            sku, category, plating, name,
+            supplier: textoDaCelula(get('supplier')),
+            batch: textoDaCelula(get('batch')),
+            supplierCode: textoDaCelula(get('supplierCode')),
+            size: textoDaCelula(get('size')),
+            weight: peso,
+            qty, cost: Number(cost.toFixed(2)), price: Number(price.toFixed(2))
+          }
+        });
+      }
+
+      if (!validas.length && !erros.length) { showToast('A planilha não tem nenhuma peça.', 'error'); return; }
+      importacaoEstoque = { validas, erros, nomeArquivo };
+      mostrarPreviaImportacaoEstoque();
+    }
+
+    function mostrarPreviaImportacaoEstoque() {
+      const { validas, erros, nomeArquivo } = importacaoEstoque;
+      const novas = validas.filter(v => !v.existente);
+      const jaExistem = validas.filter(v => v.existente);
+      document.getElementById('import-stock-file').textContent = nomeArquivo;
+      const caixa = (num, rotulo, cor) => `
+        <div class="bg-white rounded-2xl border border-[#c6bdae] p-2.5 text-center">
+          <p class="text-lg font-extrabold tabular-nums ${cor}">${num}</p>
+          <p class="text-[10px] font-bold text-[#856f56]">${rotulo}</p>
+        </div>`;
+      document.getElementById('import-stock-summary').innerHTML =
+        caixa(novas.length, 'peças novas', 'text-[#15803d]') +
+        caixa(jaExistem.length, 'já existem', 'text-[#856f56]') +
+        caixa(erros.length, 'com erro', erros.length ? 'text-[#b91c1c]' : 'text-[#352B28]');
+      document.getElementById('import-stock-existing').classList.toggle('hidden', jaExistem.length === 0);
+
+      const errEl = document.getElementById('import-stock-errors');
+      if (erros.length) {
+        errEl.classList.remove('hidden');
+        errEl.innerHTML = `<p class="text-xs font-extrabold text-[#b91c1c]">Linhas que não serão importadas</p>` +
+          erros.slice(0, 40).map(e => `<p class="text-[11px] text-[#7f1d1d] leading-snug"><b>Linha ${e.linha}${e.sku ? ' (' + esc(e.sku) + ')' : ''}:</b> ${esc(e.problemas.join('; '))}</p>`).join('') +
+          (erros.length > 40 ? `<p class="text-[11px] text-[#7f1d1d]">…e mais ${erros.length - 40} linhas com erro.</p>` : '');
+      } else {
+        errEl.classList.add('hidden'); errEl.innerHTML = '';
+      }
+
+      document.getElementById('import-stock-list').innerHTML = validas.slice(0, 8).map(v => `
+        <div class="bg-white rounded-xl border border-[#c6bdae]/80 px-3 py-2 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-extrabold text-[#352B28] truncate">${esc(v.dados.sku)} • ${esc(v.dados.name)}</p>
+            <p class="text-[10px] text-[#856f56] truncate">${esc(v.dados.category)}${v.dados.plating ? ' • ' + esc(v.dados.plating) : ''} • ${v.dados.qty} un. • ${formatBRL(v.dados.price)}</p>
+          </div>
+          <span class="shrink-0 px-2 py-0.5 rounded-lg text-[10px] font-bold ${v.existente ? 'bg-[#f5f2ed] text-[#856f56]' : 'bg-emerald-50 text-[#15803d]'}">${v.existente ? 'já existe' : 'nova'}</span>
+        </div>`).join('') +
+        (validas.length > 8 ? `<p class="text-[11px] text-center text-[#856f56] pt-1">…e mais ${validas.length - 8} peças.</p>` : '');
+
+      const btn = document.getElementById('import-stock-confirm');
+      btn.disabled = validas.length === 0;
+      btn.classList.toggle('opacity-50', validas.length === 0);
+      btn.textContent = validas.length === 0 ? 'Nenhuma peça válida para importar' : `Importar ${validas.length} peça${validas.length > 1 ? 's' : ''}`;
+      document.querySelector('input[name="import-existing"][value="ignorar"]').checked = true;
+      document.getElementById('sheet-import-stock').classList.remove('hidden');
+    }
+
+    function fecharImportacaoEstoque() {
+      importacaoEstoque = null;
+      closeSheet('sheet-import-stock');
+    }
+
+    function confirmarImportacaoEstoque() {
+      if (!importacaoEstoque || !importacaoEstoque.validas.length) return;
+      const atualizar = (document.querySelector('input[name="import-existing"]:checked') || {}).value === 'atualizar';
+      const { validas } = importacaoEstoque;
+      const novas = validas.filter(v => !v.existente);
+      const existentes = validas.filter(v => v.existente);
+      if (!novas.length && !atualizar) { showToast('Todas as peças já existem. Escolha "Atualizar" ou cancele.', 'error'); return; }
+
+      // Cópia de segurança dos dados atuais antes de gravar
+      if (state.products.length || state.sales.length || state.expenses.length) baixarBackupJSON(true);
+
+      const base = Date.now();
+      const criadas = novas.map((v, i) => ({ id: `p_${base}_${i}`, ...v.dados, photo: '' }));
+      let atualizadas = 0;
+      if (atualizar) {
+        existentes.forEach(v => {
+          const idx = state.products.findIndex(p => String(p.sku).trim().toUpperCase() === v.dados.sku);
+          if (idx !== -1) { state.products[idx] = { ...state.products[idx], ...v.dados }; atualizadas++; }
+        });
+      }
+      state.products = [...criadas, ...state.products];
+      saveState();
+      fecharImportacaoEstoque();
+      renderAll();
+      const partes = [];
+      if (criadas.length) partes.push(`${criadas.length} peça${criadas.length > 1 ? 's' : ''} importada${criadas.length > 1 ? 's' : ''}`);
+      if (atualizadas) partes.push(`${atualizadas} atualizada${atualizadas > 1 ? 's' : ''}`);
+      showToast(partes.join(' e ') + '!');
+    }
+
     // ==================== MASTER RENDER ====================
     function renderAll() {
       populatePeriodFilter();
@@ -2878,6 +3247,10 @@
     window.setAppState = function (s) { state = s; saveStateObj(state); renderAll(); };
     window.baixarBackupJSON = baixarBackupJSON;
     window.restaurarBackupJSON = restaurarBackupJSON;
+    window.baixarModeloEstoque = baixarModeloEstoque;
+    window.lerPlanilhaEstoque = lerPlanilhaEstoque;
+    window.confirmarImportacaoEstoque = confirmarImportacaoEstoque;
+    window.fecharImportacaoEstoque = fecharImportacaoEstoque;
     window.deleteExpense = deleteExpense;
     window.addStockLine = addStockLine;
     window.renderAll = renderAll;
