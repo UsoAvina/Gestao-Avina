@@ -414,7 +414,7 @@
             <select id="expense-plating-filter" onchange="renderExpenses()" class="w-full bg-white border border-[#c6bdae] rounded-xl px-2.5 py-2 text-xs font-semibold text-[#352B28]">
               <option value="ALL">Todos os Banhos</option>
               <option value="Ouro 18k">Ouro 18k</option>
-              <option value="Prata 925">Prata 925</option>
+              <option value="Prata 70">Prata 70</option>
               <option value="Ródio Branco">Ródio Branco</option>
               <option value="Misto">Misto</option>
             </select>
@@ -457,7 +457,7 @@
           </div>
         </div>
 
-        <!-- Gráfico 3: Distribuição por Tipo de Banho (Ouro 18k, Prata 925, Ródio Branco) -->
+        <!-- Gráfico 3: Distribuição por Tipo de Banho (Ouro 18k, Prata 70, Ródio Branco) -->
         <div class="bg-white rounded-3xl p-4 border border-[#c6bdae]/80 shadow-sm space-y-2">
           <div>
             <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#352B28]">Desempenho por Tipo de Banho</h3>
@@ -943,7 +943,7 @@
               <label class="block text-[11px] font-bold text-[#352B28] mb-1">Tipo de Banho *</label>
               <select id="prod-plating" class="w-full px-3 py-2.5 rounded-xl bg-white border border-[#c6bdae] text-xs font-bold text-[#352B28]">
                 <option value="Ouro 18k">Ouro 18k</option>
-                <option value="Prata 925">Prata 925</option>
+                <option value="Prata 70">Prata 70</option>
                 <option value="Ródio Branco">Ródio Branco</option>
               </select>
             </div>
@@ -1058,7 +1058,7 @@
                 <label class="block text-[11px] font-bold text-[#352B28] mb-1">Tipo de Banho *</label>
                 <select id="exp-plating" class="w-full px-3 py-2 rounded-xl bg-[#f5f2ed] border border-[#c6bdae] text-xs font-bold text-[#352B28]">
                   <option value="Ouro 18k">Ouro 18k</option>
-                  <option value="Prata 925">Prata 925</option>
+                  <option value="Prata 70">Prata 70</option>
                   <option value="Ródio Branco">Ródio Branco</option>
                   <option value="Misto">Misto</option>
                 </select>
@@ -1259,8 +1259,8 @@
     }
 
     function createStudioJewelryPhoto(type, sku, plating) {
-      const metalColor = plating === 'Prata 925' ? '#cbd5e1' : plating === 'Ródio Branco' ? '#e2e8f0' : '#d4af37';
-      const metalDark = plating === 'Prata 925' ? '#64748b' : plating === 'Ródio Branco' ? '#94a3b8' : '#996515';
+      const metalColor = plating === 'Prata 70' ? '#cbd5e1' : plating === 'Ródio Branco' ? '#e2e8f0' : '#d4af37';
+      const metalDark = plating === 'Prata 70' ? '#64748b' : plating === 'Ródio Branco' ? '#94a3b8' : '#996515';
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
         <defs>
           <radialGradient id="bg" cx="50%" cy="40%" r="70%">
@@ -1285,13 +1285,25 @@
       return { goal: 2000, products: [], sales: [], expenses: [] };
     }
 
+    // Dados antigos: o banho "Prata 925" passou a se chamar "Prata 70"
+    function migrarBanhoPrata(obj) {
+      (function walk(o) {
+        if (!o || typeof o !== 'object') return;
+        for (const k of Object.keys(o)) {
+          if (k === 'plating' && o[k] === 'Prata 925') o[k] = 'Prata 70';
+          else if (o[k] && typeof o[k] === 'object') walk(o[k]);
+        }
+      })(obj);
+      return obj;
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.sales) && Array.isArray(parsed.products)) {
-            return parsed;
+            return migrarBanhoPrata(parsed);
           }
         }
       } catch (e) {
@@ -1821,7 +1833,7 @@
         return `<button onclick="stockCategoryFilter='${cat}'; renderStock()" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition ${active ? 'bg-[#352B28] text-white' : 'bg-white text-[#352B28] border border-[#c6bdae]'}">${cat === 'ALL' ? 'Todas' : cat}</button>`;
       }).join('');
 
-      const platings = ['ALL', 'Ouro 18k', 'Prata 925', 'Ródio Branco'];
+      const platings = ['ALL', 'Ouro 18k', 'Prata 70', 'Ródio Branco'];
       document.getElementById('stock-plating-pills').innerHTML = platings.map(pl => {
         const active = stockPlatingFilter === pl;
         return `<button onclick="stockPlatingFilter='${pl}'; renderStock()" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${active ? 'bg-[#856f56] text-white' : 'bg-white text-[#856f56] border border-[#c6bdae]'}">${pl === 'ALL' ? 'Todos' : pl}</button>`;
@@ -2405,9 +2417,9 @@
       }
 
       // 3. Gráfico por Tipo de Banho (Vendidas no período vs Estoque Atual + rótulo de dados)
-      const platings = ['Ouro 18k', 'Prata 925', 'Ródio Branco'];
-      const soldByPlating = { 'Ouro 18k': 0, 'Prata 925': 0, 'Ródio Branco': 0 };
-      const stockByPlating = { 'Ouro 18k': 0, 'Prata 925': 0, 'Ródio Branco': 0 };
+      const platings = ['Ouro 18k', 'Prata 70', 'Ródio Branco'];
+      const soldByPlating = { 'Ouro 18k': 0, 'Prata 70': 0, 'Ródio Branco': 0 };
+      const stockByPlating = { 'Ouro 18k': 0, 'Prata 70': 0, 'Ródio Branco': 0 };
 
       filteredSales.forEach(s => {
         s.items.forEach(i => {
@@ -2944,7 +2956,7 @@
           const msg = `Restaurar backup de ${quando}?\n\n${d.products.length} peças, ${d.sales.length} vendas e ${d.expenses.length} gastos.\n\nISSO SUBSTITUI os dados atuais (${state.products.length} peças, ${state.sales.length} vendas, ${state.expenses.length} gastos). Um backup dos dados atuais será baixado antes.`;
           if (!confirm(msg)) return;
           baixarBackupJSON(true);
-          state = { goal: Number(d.goal) || 2000, orderCounter: Number(d.orderCounter) || 1000, products: d.products, sales: d.sales, expenses: d.expenses };
+          state = migrarBanhoPrata({ goal: Number(d.goal) || 2000, orderCounter: Number(d.orderCounter) || 1000, products: d.products, sales: d.sales, expenses: d.expenses });
           saveState();
           renderAll();
           showToast('Backup restaurado!');
@@ -2976,7 +2988,7 @@
     };
     const IMPORT_BANHOS = {
       ouro: 'Ouro 18k', ouro18k: 'Ouro 18k', ouro18: 'Ouro 18k', dourado: 'Ouro 18k',
-      prata: 'Prata 925', prata925: 'Prata 925',
+      prata: 'Prata 70', prata70: 'Prata 70', prata925: 'Prata 70',
       rodio: 'Ródio Branco', rodiobranco: 'Ródio Branco'
     };
     let importacaoEstoque = null;
@@ -3044,7 +3056,7 @@
         ['Colunas opcionais: Lote, Cód. Fornecedor, Medidas, Fornecedor, Peso Unit. (g) e Banho.'],
         [''],
         ['Categorias aceitas: Brinco, Colar, Choker, Anel, Pulseira, Conjunto'],
-        ['Banhos aceitos: Ouro 18k, Prata 925, Ródio Branco'],
+        ['Banhos aceitos: Ouro 18k, Prata 70, Ródio Branco'],
         [''],
         ['Exemplo de linha: L-01 | BR-01 | 10234 | Argola Orgânica Lisa | 2 cm | Brinco | Brutos Limeira | 2,5 | 10 | Ouro 18k | 25,00 | 79,90'],
         ['O Cód. Interno é a identificação da peça no app e não pode repetir.']
@@ -3212,7 +3224,7 @@
     function blocoDesconhecidos() {
       const { desconhecidos, mapas } = importacaoEstoque;
       const catOps = ['Brinco', 'Colar', 'Choker', 'Anel', 'Pulseira', 'Conjunto'];
-      const banhoOps = ['Ouro 18k', 'Prata 925', 'Ródio Branco'];
+      const banhoOps = ['Ouro 18k', 'Prata 70', 'Ródio Branco'];
       const linha = (tipo, k, d, ops, extra) => {
         const atual = mapas[tipo][k] || '';
         const sug = mapas.sugeridos.has(tipo + ':' + k);
@@ -3332,7 +3344,7 @@
     }
 
     // Garante exposição global de todas as funções usadas em atributos HTML inline
-    window.setAppState = function (s) { state = s; saveStateObj(state); renderAll(); };
+    window.setAppState = function (s) { state = migrarBanhoPrata(s); saveStateObj(state); renderAll(); };
     window.baixarBackupJSON = baixarBackupJSON;
     window.restaurarBackupJSON = restaurarBackupJSON;
     window.baixarModeloEstoque = baixarModeloEstoque;
