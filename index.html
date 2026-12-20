@@ -1149,6 +1149,7 @@
               <span><b>Atualizar</b> com os dados da planilha (a foto é mantida)</span>
             </label>
           </div>
+          <div id="import-stock-unknown" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-2.5"></div>
           <div id="import-stock-errors" class="hidden bg-red-50 border border-red-200 rounded-2xl p-3 space-y-1.5"></div>
           <div id="import-stock-list" class="space-y-1.5"></div>
           <button id="import-stock-confirm" onclick="confirmarImportacaoEstoque()" class="w-full py-3.5 rounded-2xl bg-[#352B28] text-white font-extrabold text-sm shadow-md active:scale-[0.98] transition">Importar</button>
@@ -3082,6 +3083,15 @@
       if (ehCsv) reader.readAsText(file, 'UTF-8'); else reader.readAsArrayBuffer(file);
     }
 
+    function sugerirCategoria(txt) {
+      const achadas = new Set();
+      String(txt).split(/[\/,;|+&]/).forEach(parte => {
+        const c = IMPORT_CATEGORIAS[normTexto(parte)];
+        if (c) achadas.add(c);
+      });
+      return achadas.size === 1 ? [...achadas][0] : '';
+    }
+
     function prepararImportacaoEstoque(linhas, nomeArquivo) {
       // Acha a linha de cabeçalho (primeira com pelo menos 3 colunas conhecidas)
       let idxCab = -1; let mapa = null;
@@ -3099,7 +3109,21 @@
       const faltando = IMPORT_COLUNAS.filter(c => c.obrigatoria && mapa[c.key] === undefined).map(c => c.titulo);
       if (faltando.length) { showToast('Faltam colunas: ' + faltando.join(', '), 'error'); return; }
 
+      importacaoEstoque = { linhas, idxCab, mapa, nomeArquivo, mapas: { cat: {}, banho: {}, sugeridos: new Set() }, validas: [], erros: [], desconhecidos: { cat: new Map(), banho: new Map() } };
+      processarImportacaoEstoque();
+      if (!importacaoEstoque.validas.length && !importacaoEstoque.erros.length) {
+        importacaoEstoque = null;
+        showToast('A planilha não tem nenhuma peça.', 'error');
+        return;
+      }
+      mostrarPreviaImportacaoEstoque(true);
+    }
+
+    function processarImportacaoEstoque() {
+      const imp = importacaoEstoque;
+      const { linhas, idxCab, mapa, mapas } = imp;
       const validas = []; const erros = []; const vistos = new Map();
+      const desconhecidos = { cat: new Map(), banho: new Map() };
       const existentes = new Map(state.products.map(p => [String(p.sku).trim().toUpperCase(), p]));
 
       for (let i = idxCab + 1; i < linhas.length; i++) {
@@ -3111,10 +3135,35 @@
 
         const sku = textoDaCelula(get('sku')).toUpperCase();
         const name = textoDaCelula(get('name'));
+
+        // Categoria: nome conhecido, ou o que você escolheu na prévia
         const catTxt = textoDaCelula(get('category'));
-        const category = IMPORT_CATEGORIAS[normTexto(catTxt)];
+        let category = IMPORT_CATEGORIAS[normTexto(catTxt)];
+        if (catTxt && !category) {
+          const k = normTexto(catTxt);
+          if (mapas.cat[k] === undefined) {
+            const sug = sugerirCategoria(catTxt);
+            if (sug) { mapas.cat[k] = sug; mapas.sugeridos.add('cat:' + k); }
+          }
+          const d = desconhecidos.cat.get(k) || { texto: catTxt, linhas: 0 };
+          d.linhas++; desconhecidos.cat.set(k, d);
+          category = mapas.cat[k] || '';
+        }
+
+        // Banho: nome conhecido, ou o que você escolheu na prévia
         const bTxt = textoDaCelula(get('plating'));
-        const plating = bTxt ? IMPORT_BANHOS[normTexto(bTxt)] : '';
+        let plating = bTxt ? IMPORT_BANHOS[normTexto(bTxt)] : '';
+        let banhoResolvido = true;
+        if (bTxt && !plating) {
+          const k = normTexto(bTxt);
+          const d = desconhecidos.banho.get(k) || { texto: bTxt, linhas: 0 };
+          d.linhas++; desconhecidos.banho.set(k, d);
+          const esc_ = mapas.banho[k];
+          if (esc_ === '__sem__') plating = '';
+          else if (esc_) plating = esc_;
+          else banhoResolvido = false;
+        }
+
         const qty = numeroDaCelula(get('qty'));
         const cost = numeroDaCelula(get('cost'));
         const price = numeroDaCelula(get('price'));
@@ -3124,8 +3173,8 @@
         if (!sku) problemas.push('Cód. Interno vazio');
         if (!name) problemas.push('Descrição vazia');
         if (!catTxt) problemas.push('Categoria vazia');
-        else if (!category) problemas.push(`Categoria "${catTxt}" não existe no app`);
-        if (bTxt && !plating) problemas.push(`Banho "${bTxt}" não existe no app`);
+        else if (!category) problemas.push(`Categoria "${catTxt}" ainda sem correspondência`);
+        if (!banhoResolvido) problemas.push(`Banho "${bTxt}" ainda sem correspondência`);
         if (isNaN(qty) || qty < 0 || !Number.isInteger(qty)) problemas.push('Qtd. inválida');
         if (isNaN(cost) || cost < 0) problemas.push('Custo Unit. inválido');
         if (isNaN(price) || price < 0) problemas.push('Valor de Venda inválido');
@@ -3149,13 +3198,47 @@
           }
         });
       }
-
-      if (!validas.length && !erros.length) { showToast('A planilha não tem nenhuma peça.', 'error'); return; }
-      importacaoEstoque = { validas, erros, nomeArquivo };
-      mostrarPreviaImportacaoEstoque();
+      imp.validas = validas; imp.erros = erros; imp.desconhecidos = desconhecidos;
     }
 
-    function mostrarPreviaImportacaoEstoque() {
+    function escolherMapaImportacao(tipo, chave, valor) {
+      if (!importacaoEstoque) return;
+      importacaoEstoque.mapas[tipo][chave] = valor;
+      importacaoEstoque.mapas.sugeridos.delete(tipo + ':' + chave);
+      processarImportacaoEstoque();
+      mostrarPreviaImportacaoEstoque(false);
+    }
+
+    function blocoDesconhecidos() {
+      const { desconhecidos, mapas } = importacaoEstoque;
+      const catOps = ['Brinco', 'Colar', 'Choker', 'Anel', 'Pulseira', 'Conjunto'];
+      const banhoOps = ['Ouro 18k', 'Prata 925', 'Ródio Branco'];
+      const linha = (tipo, k, d, ops, extra) => {
+        const atual = mapas[tipo][k] || '';
+        const sug = mapas.sugeridos.has(tipo + ':' + k);
+        const opts = `<option value="">Escolha…</option>` + ops.map(o => `<option value="${esc(o)}" ${atual === o ? 'selected' : ''}>${esc(o)}</option>`).join('') + (extra || '');
+        return `
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold text-[#352B28] truncate">"${esc(d.texto)}"</p>
+              <p class="text-[10px] text-[#856f56]">${d.linhas} linha${d.linhas > 1 ? 's' : ''}${sug ? ' • sugestão, confira' : ''}</p>
+            </div>
+            <select onchange="escolherMapaImportacao('${tipo}','${esc(k)}',this.value)" class="shrink-0 px-2 py-1.5 rounded-xl bg-white border ${atual ? 'border-[#c6bdae]' : 'border-amber-500'} text-xs font-bold text-[#352B28]">${opts}</select>
+          </div>`;
+      };
+      let html = '';
+      if (desconhecidos.cat.size) {
+        html += `<p class="text-xs font-extrabold text-[#78350f]">Categorias que o app não conhece: a qual delas corresponde?</p>` +
+          [...desconhecidos.cat].map(([k, d]) => linha('cat', k, d, catOps)).join('');
+      }
+      if (desconhecidos.banho.size) {
+        html += `<p class="text-xs font-extrabold text-[#78350f] ${html ? 'pt-1' : ''}">Banhos que o app não conhece: a qual deles corresponde?</p>` +
+          [...desconhecidos.banho].map(([k, d]) => linha('banho', k, d, banhoOps, `<option value="__sem__" ${mapas.banho[k] === '__sem__' ? 'selected' : ''}>Deixar sem banho</option>`)).join('');
+      }
+      return html;
+    }
+
+    function mostrarPreviaImportacaoEstoque(primeiraVez) {
       const { validas, erros, nomeArquivo } = importacaoEstoque;
       const novas = validas.filter(v => !v.existente);
       const jaExistem = validas.filter(v => v.existente);
@@ -3170,6 +3253,11 @@
         caixa(jaExistem.length, 'já existem', 'text-[#856f56]') +
         caixa(erros.length, 'com erro', erros.length ? 'text-[#b91c1c]' : 'text-[#352B28]');
       document.getElementById('import-stock-existing').classList.toggle('hidden', jaExistem.length === 0);
+
+      const unkEl = document.getElementById('import-stock-unknown');
+      const unkHtml = blocoDesconhecidos();
+      unkEl.classList.toggle('hidden', !unkHtml);
+      unkEl.innerHTML = unkHtml;
 
       const errEl = document.getElementById('import-stock-errors');
       if (erros.length) {
@@ -3195,7 +3283,7 @@
       btn.disabled = validas.length === 0;
       btn.classList.toggle('opacity-50', validas.length === 0);
       btn.textContent = validas.length === 0 ? 'Nenhuma peça válida para importar' : `Importar ${validas.length} peça${validas.length > 1 ? 's' : ''}`;
-      document.querySelector('input[name="import-existing"][value="ignorar"]').checked = true;
+      if (primeiraVez) document.querySelector('input[name="import-existing"][value="ignorar"]').checked = true;
       document.getElementById('sheet-import-stock').classList.remove('hidden');
     }
 
@@ -3251,6 +3339,7 @@
     window.lerPlanilhaEstoque = lerPlanilhaEstoque;
     window.confirmarImportacaoEstoque = confirmarImportacaoEstoque;
     window.fecharImportacaoEstoque = fecharImportacaoEstoque;
+    window.escolherMapaImportacao = escolherMapaImportacao;
     window.deleteExpense = deleteExpense;
     window.addStockLine = addStockLine;
     window.renderAll = renderAll;
