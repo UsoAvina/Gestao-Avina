@@ -1,6 +1,6 @@
 // avina • service worker: deixa o app abrir rápido e funcionar sem internet.
 // Os DADOS ficam no Firebase (cache próprio do Firestore); aqui só guardamos os arquivos do app.
-const VERSAO = 'avina-v2';
+const VERSAO = 'avina-v3';
 const LOCAIS = ['./', 'index.html', 'cloud.js', 'firebase-config.js', 'planilha-config.js', 'manifest.json',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon.ico', 'logo-avina.png'];
 

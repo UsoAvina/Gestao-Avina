@@ -813,20 +813,9 @@
               <input type="text" id="sale-address" required placeholder="Rua, nº, Bairro / Complemento" class="w-full px-3 py-2 rounded-xl bg-[#f5f2ed] border border-[#c6bdae] text-xs font-semibold text-[#352B28]" />
             </div>
 
-            <div class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label class="block text-[11px] font-bold text-[#352B28] mb-1">Data da Venda *</label>
-                <input type="date" id="sale-date" required class="w-full px-3 py-2 rounded-xl bg-[#f5f2ed] border border-[#c6bdae] text-xs font-semibold text-[#352B28]" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-[#352B28] mb-1">Forma de Pagamento *</label>
-                <select id="sale-payment" class="w-full px-3 py-2 rounded-xl bg-[#f5f2ed] border border-[#c6bdae] text-xs font-bold text-[#352B28]">
-                  <option value="Pix">Pix</option>
-                  <option value="Cartão de Crédito">Cartão de Crédito</option>
-                  <option value="Cartão de Débito">Cartão de Débito</option>
-                  <option value="Dinheiro">Dinheiro</option>
-                </select>
-              </div>
+            <div>
+              <label class="block text-[11px] font-bold text-[#352B28] mb-1">Data da Venda *</label>
+              <input type="date" id="sale-date" required class="w-full px-3 py-2 rounded-xl bg-[#f5f2ed] border border-[#c6bdae] text-xs font-semibold text-[#352B28]" />
             </div>
           </div>
 
@@ -855,11 +844,32 @@
             <!-- Campo Opcional de Desconto -->
             <div class="pt-2 border-t border-[#f5f2ed] flex items-center justify-between gap-3">
               <label class="text-xs font-bold text-[#352B28]">Desconto (R$):</label>
-              <input type="number" id="sale-discount" value="0" min="0" step="0.01" oninput="renderSaleTotals()" class="w-28 px-3 py-1.5 rounded-xl bg-[#f5f2ed] border border-[#c6bdae] text-right text-xs font-extrabold text-[#b91c1c] tabular-nums" />
+              <input type="number" id="sale-discount" value="0" min="0" step="0.01" oninput="onSaleDiscountInput()" class="w-28 px-3 py-1.5 rounded-xl bg-[#f5f2ed] border border-[#c6bdae] text-right text-xs font-extrabold text-[#b91c1c] tabular-nums" />
             </div>
           </div>
 
-          <!-- Bloco 3: Resumo Financeiro da Venda -->
+          <!-- Bloco 3: Forma de pagamento (aparece ao escolher a 1ª peça) -->
+          <div id="sale-pay-block" class="hidden bg-white p-3.5 rounded-2xl border-2 border-[#c6bdae] space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-[#856f56]">Como a cliente pagou? *</span>
+              <span id="sale-pay-warn" class="hidden text-[10px] font-extrabold text-[#b91c1c]">Escolha uma forma</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-pay="Pix" onclick="selectSalePayment('Pix')" class="py-2 rounded-xl border text-[11px] font-extrabold transition active:scale-95">Pix</button>
+              <button type="button" data-pay="Dinheiro" onclick="selectSalePayment('Dinheiro')" class="py-2 rounded-xl border text-[11px] font-extrabold transition active:scale-95">Dinheiro</button>
+              <button type="button" data-pay="Cartão de Débito" onclick="selectSalePayment('Cartão de Débito')" class="py-2 rounded-xl border text-[11px] font-extrabold transition active:scale-95">Débito</button>
+              <button type="button" data-pay="Cartão de Crédito" onclick="selectSalePayment('Cartão de Crédito')" class="py-2 rounded-xl border text-[11px] font-extrabold transition active:scale-95">Crédito</button>
+            </div>
+            <div id="sale-installments-wrap" class="hidden">
+              <div class="flex items-center justify-between gap-3 pt-1">
+                <label for="sale-installments" class="text-xs font-bold text-[#352B28]">Número de parcelas (máx. 3x):</label>
+                <input type="number" id="sale-installments" value="1" min="1" max="3" step="1" inputmode="numeric" oninput="onSaleInstallmentsInput()" class="w-20 px-3 py-1.5 rounded-xl bg-[#f5f2ed] border border-[#c6bdae] text-center text-sm font-extrabold text-[#352B28] tabular-nums" />
+              </div>
+            </div>
+            <p id="sale-pay-info" class="text-[11px] font-semibold text-[#856f56] min-h-[14px]"></p>
+          </div>
+
+          <!-- Bloco 4: Resumo Financeiro da Venda (valor final editável) -->
           <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-1.5">
             <div class="flex justify-between text-xs text-emerald-900">
               <span>Subtotal:</span>
@@ -869,14 +879,29 @@
               <span>Desconto:</span>
               <span id="sale-discount-display" class="font-bold tabular-nums">- R$ 0,00</span>
             </div>
-            <div class="pt-1.5 border-t border-emerald-200 flex items-center justify-between">
-              <div>
-                <span class="text-[11px] font-semibold text-emerald-900 block">Total Final Pago</span>
-                <span id="sale-total-display" class="text-xl font-extrabold text-[#15803d] tabular-nums">R$ 0,00</span>
+            <div id="sale-adj-row" class="hidden">
+              <div class="flex justify-between text-xs">
+                <span id="sale-adj-label" class="font-semibold">Ajuste do pagamento:</span>
+                <span id="sale-adj-display" class="font-bold tabular-nums">R$ 0,00</span>
               </div>
-              <div class="text-right">
-                <span class="text-[11px] font-semibold text-emerald-900 block">Lucro Líquido</span>
-                <span id="sale-profit-display" class="text-sm font-extrabold text-[#15803d] tabular-nums">↑ R$ 0,00</span>
+            </div>
+            <div class="pt-1.5 border-t border-emerald-200">
+              <div class="flex items-end justify-between gap-3">
+                <div class="flex-1 min-w-0">
+                  <label for="sale-total-input" class="text-[11px] font-semibold text-emerald-900 block">Total Final Pago (você pode editar)</label>
+                  <div class="relative mt-1">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-extrabold text-[#15803d]">R$</span>
+                    <input type="number" id="sale-total-input" step="0.01" min="0" inputmode="decimal" oninput="onSaleTotalInput()" class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border-2 border-emerald-300 text-lg font-extrabold text-[#15803d] tabular-nums text-right focus:outline-none focus:border-[#15803d]" />
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <span class="text-[11px] font-semibold text-emerald-900 block">Lucro Líquido</span>
+                  <span id="sale-profit-display" class="text-sm font-extrabold text-[#15803d] tabular-nums">↑ R$ 0,00</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 mt-1.5 min-h-[18px]">
+                <span id="sale-auto-hint" class="text-[10px] text-emerald-800/80 font-medium"></span>
+                <button type="button" id="sale-total-reset" onclick="resetSaleTotalAuto()" class="hidden shrink-0 text-[10px] font-extrabold text-[#15803d] underline">↺ Voltar ao valor automático</button>
               </div>
             </div>
           </div>
@@ -1203,6 +1228,9 @@
     let stockPlatingFilter = 'ALL';
     let expenseFilter = 'ALL';
     let saleCart = [];
+    let salePay = null;            // forma de pagamento escolhida (null = ainda não escolheu)
+    let saleInstallments = 1;      // parcelas (só crédito, 1 a 3)
+    let saleTotalManual = false;   // true = valor final foi editado à mão
     let currentProductPhotoData = '';
     const chartInstances = {};
 
@@ -1241,6 +1269,17 @@
         v = `(${v}`;
       }
       input.value = v;
+    }
+
+    function fmtPct(n) {
+      return Number(n).toFixed(2).replace('.', ',') + '%';
+    }
+
+    // Rótulo da forma de pagamento (inclui parcelas no crédito)
+    function payLabel(s) {
+      if (!s) return '';
+      if (s.payment === 'Cartão de Crédito' && Number(s.installments) >= 1) return `${s.payment} ${Number(s.installments)}x`;
+      return s.payment || '';
     }
 
     function showToast(msg, type = 'success') {
@@ -1563,7 +1602,7 @@
                   <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#352B28] text-[#b79f7b]">${esc(s.orderCode || 'AV')}</span>
                   <span class="text-xs font-extrabold text-[#352B28] underline decoration-[#b79f7b] truncate">${esc(s.client)}</span>
                 </div>
-                <p class="text-[11px] text-[#856f56] truncate mt-0.5">${esc(itemsSummary)} • ${esc(s.payment)}</p>
+                <p class="text-[11px] text-[#856f56] truncate mt-0.5">${esc(itemsSummary)} • ${esc(payLabel(s))}</p>
                 <p class="text-[10px] text-[#856f56]/80 mt-0.5">${formatDateBR(s.date)}</p>
               </div>
               <div class="text-right shrink-0">
@@ -1599,7 +1638,7 @@
           </div>
           <div class="flex items-center justify-between pt-1 border-t border-[#f5f2ed]">
             <span class="text-[#856f56] font-semibold">Pagamento:</span>
-            <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-[#15803d] font-bold">${esc(s.payment)}</span>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-[#15803d] font-bold">${esc(payLabel(s))}</span>
           </div>
         </div>
 
@@ -1628,10 +1667,16 @@
             <span>Desconto:</span>
             <span class="font-bold tabular-nums">- ${formatBRL(s.discount || 0)}</span>
           </div>
+          ${Number(s.payAdjust || 0) !== 0 ? `
+          <div class="flex justify-between ${Number(s.payAdjust) < 0 ? 'text-[#b91c1c]' : 'text-emerald-900'}">
+            <span>${Number(s.payAdjust) < 0 ? 'Desconto' : 'Taxa'} ${esc(payLabel(s))} (${fmtPct(Math.abs(Number(s.payFeePct || 0)))}):</span>
+            <span class="font-bold tabular-nums">${Number(s.payAdjust) < 0 ? '- ' : '+ '}${formatBRL(Math.abs(Number(s.payAdjust)))}</span>
+          </div>` : ''}
           <div class="flex justify-between pt-1.5 border-t border-emerald-200 text-sm font-extrabold text-[#15803d]">
             <span>Total Pago:</span>
             <span class="tabular-nums">${formatBRL(s.total)}</span>
           </div>
+          ${s.manualTotal ? `<p class="text-[10px] text-[#856f56] text-right">Valor final ajustado manualmente (automático: ${formatBRL(s.autoTotal || 0)})</p>` : ''}
           <div class="flex justify-between text-[11px] font-bold text-emerald-800">
             <span>Lucro Líquido desta Venda:</span>
             <span class="tabular-nums">↑ ${formatBRL(profit)}</span>
@@ -1670,6 +1715,13 @@
       document.getElementById('sale-address').value = '';
       document.getElementById('sale-discount').value = '0';
       document.getElementById('sale-quick-search').value = '';
+      salePay = null;
+      saleInstallments = 1;
+      saleTotalManual = false;
+      document.getElementById('sale-installments').value = '1';
+      document.getElementById('sale-total-input').value = '';
+      document.getElementById('sale-pay-block').classList.add('hidden');
+      document.getElementById('sale-pay-warn').classList.add('hidden');
       const periodVal = selectedPeriod;
       document.getElementById('sale-date').value = dataPadrao();
       renderSaleCatalogPicker();
@@ -1760,20 +1812,123 @@
           </div>
         `).join('');
       }
+      saleTotalManual = false;   // itens mudaram: recalcula o valor automático
+      renderSaleTotals();
+    }
+
+    // Taxas por nº de parcelas (crédito) e desconto à vista
+    const SALE_RATES = { 1: 4.20, 2: 6.09, 3: 7.00 };   // % de juros
+    const SALE_PIX_DISCOUNT = 5;                          // % de desconto no Pix/Dinheiro
+
+    // Valor automático = (subtotal − desconto R$) ± taxa/desconto da forma de pagamento
+    function calcSaleAuto() {
+      const subtotal = saleCart.reduce((acc, c) => acc + c.qty * c.price, 0);
+      const discount = Math.max(0, Number(document.getElementById('sale-discount').value || 0));
+      const base = Math.max(0, subtotal - discount);
+      let pct = 0, label = '';
+      if (salePay === 'Pix' || salePay === 'Dinheiro') {
+        pct = -SALE_PIX_DISCOUNT;
+        label = `Desconto ${salePay} (${fmtPct(SALE_PIX_DISCOUNT)})`;
+      } else if (salePay === 'Cartão de Débito') {
+        pct = SALE_RATES[1];
+        label = `Taxa débito (${fmtPct(pct)})`;
+      } else if (salePay === 'Cartão de Crédito') {
+        pct = SALE_RATES[saleInstallments] || SALE_RATES[1];
+        label = `Taxa crédito ${saleInstallments}x (${fmtPct(pct)})`;
+      }
+      const auto = Math.round(base * (1 + pct / 100) * 100) / 100;
+      const adj = Math.round((auto - base) * 100) / 100;
+      return { subtotal, discount, base, pct, label, auto, adj };
+    }
+
+    function readSaleTotal() {
+      const v = parseFloat(String(document.getElementById('sale-total-input').value).replace(',', '.'));
+      return isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : 0;
+    }
+
+    function selectSalePayment(method) {
+      salePay = method;
+      if (method !== 'Cartão de Crédito') { saleInstallments = 1; document.getElementById('sale-installments').value = '1'; }
+      saleTotalManual = false;
+      document.getElementById('sale-pay-warn').classList.add('hidden');
+      renderSaleTotals();
+    }
+
+    function onSaleInstallmentsInput() {
+      const el = document.getElementById('sale-installments');
+      let n = parseInt(el.value, 10);
+      if (!isFinite(n) || n < 1) n = 1;
+      if (n > 3) n = 3;
+      if (String(n) !== el.value && el.value !== '') el.value = String(n);
+      saleInstallments = n;
+      saleTotalManual = false;
+      renderSaleTotals();
+    }
+
+    function onSaleDiscountInput() {
+      saleTotalManual = false;
+      renderSaleTotals();
+    }
+
+    // Você digitou o valor final: passa a valer o que foi digitado
+    function onSaleTotalInput() {
+      saleTotalManual = true;
+      renderSaleTotals();
+    }
+
+    function resetSaleTotalAuto() {
+      saleTotalManual = false;
       renderSaleTotals();
     }
 
     function renderSaleTotals() {
-      const subtotal = saleCart.reduce((acc, c) => acc + c.qty * c.price, 0);
-      const costTotal = saleCart.reduce((acc, c) => acc + c.qty * c.cost, 0);
-      const discount = Math.max(0, Number(document.getElementById('sale-discount').value || 0));
-      const total = Math.max(0, subtotal - discount);
+      const c = calcSaleAuto();
+      const costTotal = saleCart.reduce((acc, x) => acc + x.qty * x.cost, 0);
+
+      // bloco de pagamento só aparece com peça no pedido
+      const block = document.getElementById('sale-pay-block');
+      const estavaOculto = block.classList.contains('hidden');
+      block.classList.toggle('hidden', saleCart.length === 0);
+      if (estavaOculto && saleCart.length > 0 && !salePay) {
+        setTimeout(() => block.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+      }
+
+      // botões de forma de pagamento + parcelas
+      document.querySelectorAll('#sale-pay-block [data-pay]').forEach(btn => {
+        const on = btn.getAttribute('data-pay') === salePay;
+        btn.className = 'py-2 rounded-xl border text-[11px] font-extrabold transition active:scale-95 ' +
+          (on ? 'bg-[#352B28] text-white border-[#352B28]' : 'bg-[#f5f2ed] text-[#352B28] border-[#c6bdae]');
+      });
+      document.getElementById('sale-installments-wrap').classList.toggle('hidden', salePay !== 'Cartão de Crédito');
+      document.getElementById('sale-pay-info').textContent = !salePay ? '' :
+        (c.pct < 0 ? `${c.label}: − ${formatBRL(Math.abs(c.adj))}` : `${c.label}: + ${formatBRL(c.adj)}`);
+
+      // valor final: automático enquanto não for editado
+      const inp = document.getElementById('sale-total-input');
+      if (!saleTotalManual) inp.value = saleCart.length ? c.auto.toFixed(2) : '';
+      const total = readSaleTotal();
       const profit = total - costTotal;
 
-      document.getElementById('sale-subtotal-display').textContent = formatBRL(subtotal);
-      document.getElementById('sale-discount-display').textContent = `- ${formatBRL(discount)}`;
-      document.getElementById('sale-total-display').textContent = formatBRL(total);
-      document.getElementById('sale-profit-display').textContent = `↑ ${formatBRL(profit)}`;
+      document.getElementById('sale-subtotal-display').textContent = formatBRL(c.subtotal);
+      document.getElementById('sale-discount-display').textContent = `- ${formatBRL(c.discount)}`;
+
+      const adjRow = document.getElementById('sale-adj-row');
+      if (salePay && c.adj !== 0) {
+        adjRow.classList.remove('hidden');
+        adjRow.firstElementChild.className = 'flex justify-between text-xs ' + (c.adj < 0 ? 'text-[#b91c1c]' : 'text-emerald-900');
+        document.getElementById('sale-adj-label').textContent = c.label + ':';
+        document.getElementById('sale-adj-display').textContent = (c.adj < 0 ? '- ' : '+ ') + formatBRL(Math.abs(c.adj));
+      } else {
+        adjRow.classList.add('hidden');
+      }
+
+      document.getElementById('sale-profit-display').textContent = `${profit < 0 ? '↓' : '↑'} ${formatBRL(Math.abs(profit))}`;
+
+      const hint = document.getElementById('sale-auto-hint');
+      if (saleTotalManual) hint.textContent = `Valor editado • automático seria ${formatBRL(c.auto)}`;
+      else if (saleCart.length && !salePay) hint.textContent = 'Escolha a forma de pagamento para calcular.';
+      else hint.textContent = salePay ? 'Calculado automaticamente' : '';
+      document.getElementById('sale-total-reset').classList.toggle('hidden', !saleTotalManual);
     }
 
     function proximoPedido() {
@@ -1792,10 +1947,21 @@
         showToast('Adicione pelo menos uma peça ao pedido.', 'error');
         return;
       }
-      const subtotal = Number(saleCart.reduce((acc, c) => acc + c.qty * c.price, 0).toFixed(2));
-      const costTotal = Number(saleCart.reduce((acc, c) => acc + c.qty * c.cost, 0).toFixed(2));
-      const discount = Number(Math.max(0, Number(document.getElementById('sale-discount').value || 0)).toFixed(2));
-      const total = Number(Math.max(0, subtotal - discount).toFixed(2));
+      if (!salePay) {
+        document.getElementById('sale-pay-warn').classList.remove('hidden');
+        document.getElementById('sale-pay-block').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        showToast('Escolha a forma de pagamento.', 'error');
+        return;
+      }
+      const c = calcSaleAuto();
+      const subtotal = Number(c.subtotal.toFixed(2));
+      const costTotal = Number(saleCart.reduce((acc, x) => acc + x.qty * x.cost, 0).toFixed(2));
+      const discount = Number(c.discount.toFixed(2));
+      const total = readSaleTotal();
+      if (!(total > 0)) {
+        showToast('Informe o valor final da venda.', 'error');
+        return;
+      }
 
       // Baixa automática no estoque
       saleCart.forEach(c => {
@@ -1810,7 +1976,12 @@
         phone: document.getElementById('sale-phone').value.trim(),
         address: document.getElementById('sale-address').value.trim(),
         date: document.getElementById('sale-date').value,
-        payment: document.getElementById('sale-payment').value,
+        payment: salePay,
+        installments: salePay === 'Cartão de Crédito' ? saleInstallments : 1,
+        payFeePct: c.pct,          // % aplicado pela forma de pagamento (negativo = desconto)
+        payAdjust: c.adj,          // R$ que a forma de pagamento somou/subtraiu
+        autoTotal: c.auto,         // valor que o app calculou
+        manualTotal: Math.abs(total - c.auto) > 0.004,   // true = valor final editado à mão
         items: JSON.parse(JSON.stringify(saleCart)),
         subtotal,
         discount,
@@ -2624,8 +2795,11 @@
         Endereco: s.address || '',
         Pecas: s.items.map(i => `${i.qty}x ${i.sku} (${i.name})`).join(' | '),
         Forma_Pagamento: s.payment,
+        Parcelas: s.payment === 'Cartão de Crédito' ? (s.installments || 1) : '',
         Subtotal_R$: s.subtotal || s.total,
         Desconto_R$: s.discount || 0,
+        Ajuste_Pagamento_R$: s.payAdjust || 0,
+        Valor_Editado_Manualmente: s.manualTotal ? 'Sim' : 'Não',
         Total_Pago_R$: s.total,
         Lucro_Liquido_R$: Number((s.total - (s.costTotal || 0)).toFixed(2))
       })));
