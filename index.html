@@ -1599,7 +1599,7 @@
             <div onclick="openSaleDetailModal('${s.id}')" class="p-3 rounded-2xl bg-[#f5f2ed] hover:bg-[#ebe4d8] border border-[#c6bdae]/60 flex items-center justify-between gap-2.5 cursor-pointer transition">
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
-                  <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#352B28] text-[#b79f7b]">${esc(s.orderCode || 'AV')}</span>
+                  <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#352B28] text-[#b79f7b]">${esc(s.orderCode || 'PD')}</span>
                   <span class="text-xs font-extrabold text-[#352B28] underline decoration-[#b79f7b] truncate">${esc(s.client)}</span>
                 </div>
                 <p class="text-[11px] text-[#856f56] truncate mt-0.5">${esc(itemsSummary)} • ${esc(payLabel(s))}</p>
@@ -1931,14 +1931,13 @@
       document.getElementById('sale-total-reset').classList.toggle('hidden', !saleTotalManual);
     }
 
+    // Código do pedido: PD-01, PD-02, PD-03... (só aumenta; vendas antigas "AV-xxxx" ficam como estão)
     function proximoPedido() {
       const maior = state.sales.reduce((m, x) => {
-        const n = parseInt(String(x.orderCode || '').replace(/\D/g, ''), 10);
-        return isNaN(n) ? m : Math.max(m, n);
-      }, 1000);
-      const n = Math.max(maior, Number(state.orderCounter) || 1000) + 1;
-      state.orderCounter = n;
-      return `AV-${n}`;
+        const mt = /^PD-(\d+)$/i.exec(String(x.orderCode || '').trim());
+        return mt ? Math.max(m, parseInt(mt[1], 10)) : m;
+      }, 0);
+      return `PD-${String(maior + 1).padStart(2, '0')}`;
     }
 
     function submitSale(event) {
